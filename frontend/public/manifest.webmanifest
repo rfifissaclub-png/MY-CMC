@@ -1,0 +1,20 @@
+{
+  "name": "MyCMC — Réseau des centres CMC",
+  "short_name": "MyCMC",
+  "description": "Portail formation, campus et services du réseau CMC (OFPPT).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f5fb",
+  "theme_color": "#0b4fd6",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/cmc-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

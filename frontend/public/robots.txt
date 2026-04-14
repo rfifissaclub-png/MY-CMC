@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+# En production : remplacer par l’URL canonique (ex. https://www.example.ma/sitemap.xml).
+Sitemap: http://localhost:8090/sitemap.xml

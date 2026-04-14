@@ -1,0 +1,1422 @@
+openapi: 3.0.3
+info:
+  title: MyCMC API
+  version: 1.1.0
+  description: >
+    REST API for MyCMC — national CMC centre network platform (Laravel 11).
+    Authentication uses Sanctum Bearer tokens. Public endpoints power the official
+    multilingual site (FR/EN/AR); authenticated endpoints drive the internal portal.
+servers:
+  - url: http://localhost:8090/api/v1
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Academic
+  - name: Attendance
+  - name: Grades
+  - name: Documents
+  - name: Announcements
+  - name: Tickets
+  - name: Dashboards
+  - name: Audit
+  - name: Alerts
+  - name: Reports
+  - name: Settings
+  - name: Media
+  - name: Public
+  - name: News
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe (db/cache/storage checks)
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+        '503':
+          $ref: '#/components/responses/ApiError'
+
+  /public/media:
+    get:
+      tags: [Public, Media]
+      summary: List public media
+      description: Public media library used by the official CMC website.
+      parameters:
+        - in: query
+          name: album
+          schema: { type: string }
+        - in: query
+          name: tag
+          schema: { type: string }
+        - in: query
+          name: per_page
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMedia'
+  /public/media/albums:
+    get:
+      tags: [Public, Media]
+      summary: List public media albums
+      responses:
+        '200':
+          description: OK
+  /public/media/{media}:
+    get:
+      tags: [Public, Media]
+      summary: Download public original media
+      parameters:
+        - in: path
+          name: media
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Binary file
+  /public/media/{media}/optimized:
+    get:
+      tags: [Public, Media]
+      summary: Download public optimized media
+      parameters:
+        - in: path
+          name: media
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Binary file
+
+  /public/news:
+    get:
+      tags: [Public, News]
+      summary: List public news
+      description: Public news feed for the official CMC website.
+      parameters:
+        - in: query
+          name: per_page
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+
+  /public/news/{news}:
+    get:
+      tags: [Public, News]
+      summary: Show public news item
+      description: Public news article details for the official CMC website.
+      parameters:
+        - in: path
+          name: news
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+
+  /public/poles:
+    get:
+      tags: [Public]
+      summary: List poles with filieres (public)
+      description: Public list of professional poles and their training tracks.
+      responses:
+        '200':
+          description: OK
+
+  /public/poles/{identifier}:
+    get:
+      tags: [Public]
+      summary: Show one pole by id or code (public)
+      description: >
+        Returns a single pole with its filières. `identifier` is a numeric database id
+        or the pole `code` (e.g. POL-DIG-01). Used by the public site for centre-specific detail pages.
+      parameters:
+        - in: path
+          name: identifier
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+        '404':
+          description: Pole not found
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and get bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: admin@cmc.local }
+                password: { type: string, example: password }
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string, example: 1|abc... }
+                          user:
+                            $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Public registration (when FEATURE_REGISTRATION is enabled)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation, accept_terms]
+              properties:
+                name: { type: string, maxLength: 120, example: 'Fatima Alaoui' }
+                email: { type: string, format: email, example: stagiaire@example.com }
+                phone: { type: string, nullable: true, example: '+212600000000' }
+                password: { type: string, format: password, minLength: 8, example: 'Password1!' }
+                password_confirmation: { type: string, example: 'Password1!' }
+                accept_terms: { type: boolean, example: true, description: 'Must be true (CGU / charte)' }
+      responses:
+        '201':
+          description: Account created; token present if active, null if pending admin approval
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string, nullable: true }
+                          pending_approval: { type: boolean }
+                          user:
+                            $ref: '#/components/schemas/User'
+        '403':
+          description: Registration disabled
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/mobile/login:
+    post:
+      tags: [Auth]
+      summary: Mobile login and get bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string }
+                          user:
+                            $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request password reset email
+      description: Always returns success with the same message whether the email exists (security). Configure MAIL_* and FRONTEND_URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Generic acknowledgment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiSuccess'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password with token from email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password, password_confirmation]
+              properties:
+                email: { type: string, format: email }
+                token: { type: string }
+                password: { type: string, minLength: 10 }
+                password_confirmation: { type: string }
+      responses:
+        '200':
+          description: New token and user (same shape as login)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string }
+                          user:
+                            $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/me:
+    get:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Get current authenticated user
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/ApiError'
+  /me:
+    get:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Get current authenticated user (alias)
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/ApiError'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Revoke current token
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccessNoData'
+  /auth/mobile/logout:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Mobile logout (revoke current token)
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccessNoData'
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Revoke all tokens of current user
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccessNoData'
+  /auth/rotate-token:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Revoke current token and issue a new one
+      responses:
+        '200':
+          description: New token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      summary: Change current user password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Password updated and new token issued
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string }
+                          user:
+                            $ref: '#/components/schemas/User'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /users:
+    get:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: List users
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, inactive] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sort_by
+          schema: { type: string, enum: [name, email, status, created_at] }
+        - in: query
+          name: sort_dir
+          schema: { type: string, enum: [asc, desc] }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Paginated users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+        '403':
+          $ref: '#/components/responses/ApiError'
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Created
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/{id}/roles:
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Assign roles to user
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roles:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Roles updated
+  /users/{id}/deactivate:
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Deactivate user account
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: User deactivated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+  /users/{id}/reactivate:
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Reactivate user account
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: User reactivated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+  /users/{id}/reset-password:
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Reset user password (admin)
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                temporary_password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccess'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          user:
+                            $ref: '#/components/schemas/User'
+                          temporary_password:
+                            type: string
+
+  /admin/import/users:
+    post:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: Import users from CSV (dry-run or confirm)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, type]
+              properties:
+                file: { type: string, format: binary }
+                type: { type: string, enum: [student, trainer] }
+                mode: { type: string, enum: [dry-run, confirm] }
+                default_password: { type: string }
+      responses:
+        '200':
+          description: Import result
+
+  /roles:
+    get:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: List roles
+      responses:
+        '200': { description: OK }
+  /permissions:
+    get:
+      tags: [Users]
+      security: [{ bearerAuth: [] }]
+      summary: List permissions
+      responses:
+        '200': { description: OK }
+
+  /documents:
+    get:
+      tags: [Documents]
+      security: [{ bearerAuth: [] }]
+      summary: List documents
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Documents]
+      security: [{ bearerAuth: [] }]
+      summary: Upload document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, visibility, file]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                visibility: { type: string, enum: [all, pole, filiere, group, role] }
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201': { description: Uploaded }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /documents/{document}/signed-url:
+    get:
+      tags: [Documents]
+      security: [{ bearerAuth: [] }]
+      summary: Generate temporary signed download URL
+      parameters:
+        - in: path
+          name: document
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Signed URL generated }
+  /documents/{document}/download:
+    get:
+      tags: [Documents]
+      security: [{ bearerAuth: [] }]
+      summary: Download document (requires signed URL)
+      parameters:
+        - in: path
+          name: document
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Binary file }
+        '403': { $ref: '#/components/responses/ApiError' }
+
+  /media:
+    get:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: List media
+      parameters:
+        - in: query
+          name: is_public
+          schema: { type: boolean }
+        - in: query
+          name: tag
+          schema: { type: string }
+        - in: query
+          name: album
+          schema: { type: string }
+        - in: query
+          name: per_page
+          schema: { type: integer }
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: Upload media (admin)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, file]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                file: { type: string, format: binary }
+                is_public: { type: boolean }
+                published_at: { type: string, format: date-time }
+                tags: { type: array, items: { type: string } }
+                albums: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Created }
+  /media/{id}:
+    get:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: Show media
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: OK }
+    patch:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: Update media
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: OK }
+    delete:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: Delete media
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: Deleted }
+
+  /media/albums:
+    get:
+      tags: [Media]
+      security: [{ bearerAuth: [] }]
+      summary: List media albums
+      responses:
+        '200': { description: OK }
+
+  /news:
+    get:
+      tags: [News]
+      security: [{ bearerAuth: [] }]
+      summary: List public news (admin)
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [News]
+      security: [{ bearerAuth: [] }]
+      summary: Create news
+      responses:
+        '201': { description: Created }
+  /news/{id}:
+    get:
+      tags: [News]
+      security: [{ bearerAuth: [] }]
+      summary: Show news
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: OK }
+    patch:
+      tags: [News]
+      security: [{ bearerAuth: [] }]
+      summary: Update news
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: OK }
+    delete:
+      tags: [News]
+      security: [{ bearerAuth: [] }]
+      summary: Delete news
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200': { description: Deleted }
+
+  /announcements:
+    get:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: List announcements
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: Create announcement
+      responses:
+        '201': { description: Created }
+  /announcements/targeted:
+    get:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: List targeted announcements for current user
+      responses:
+        '200': { description: OK }
+  /announcements/{announcement}/publish:
+    post:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: Publish announcement
+      parameters:
+        - in: path
+          name: announcement
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Published }
+  /announcements/{announcement}/read:
+    post:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: Record read receipt
+      parameters:
+        - in: path
+          name: announcement
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Read recorded }
+  /announcements/{announcement}/stats:
+    get:
+      tags: [Announcements]
+      security: [{ bearerAuth: [] }]
+      summary: Get read statistics
+      parameters:
+        - in: path
+          name: announcement
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Stats }
+        '403': { $ref: '#/components/responses/ApiError' }
+
+  /tickets:
+    get:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: List tickets (scoped by policy)
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [open, in_progress, waiting_user, resolved, closed] }
+        - in: query
+          name: priority
+          schema: { type: string, enum: [low, medium, high] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: sort_by
+          schema: { type: string, enum: [code, created_at, priority, status] }
+        - in: query
+          name: sort_dir
+          schema: { type: string, enum: [asc, desc] }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Create ticket
+      responses:
+        '201': { description: Created }
+  /tickets/{ticket}/assign:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Assign ticket
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Assigned }
+  /tickets/{ticket}/status:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Change ticket status
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Status updated }
+  /tickets/{ticket}/messages:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Add ticket message
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string }
+                is_internal: { type: boolean }
+      responses:
+        '200': { description: Message added }
+
+  /tickets/{ticket}/attestation/generate:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Generate attestation PDF from ticket
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Generated }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /tickets/{ticket}/attestation/issue:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Issue attestation and resolve ticket
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Issued }
+  /tickets/{ticket}/attestation/upload:
+    post:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Upload attestation PDF for ticket
+      parameters:
+        - in: path
+          name: ticket
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200': { description: Uploaded }
+  /attestations/{attestation}/signed-url:
+    get:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Generate signed URL for attestation download
+      parameters:
+        - in: path
+          name: attestation
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Signed URL generated }
+  /attestations/{attestation}/download:
+    get:
+      tags: [Tickets]
+      security: [{ bearerAuth: [] }]
+      summary: Download attestation (signed route required)
+      parameters:
+        - in: path
+          name: attestation
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Binary file }
+
+  /pvs/generate:
+    post:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: Generate PV PDF
+      responses:
+        '200': { description: Generated }
+  /pvs/{pv}/signed-url:
+    get:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: Generate signed PV download URL
+      parameters:
+        - in: path
+          name: pv
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Signed URL generated }
+  /pvs/{pv}/download:
+    get:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: Download PV (signed route required)
+      parameters:
+        - in: path
+          name: pv
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Binary file }
+
+  /dashboards/admin:
+    get:
+      tags: [Dashboards]
+      security: [{ bearerAuth: [] }]
+      summary: Admin dashboard
+      responses:
+        '200': { description: OK }
+  /dashboards/direction:
+    get:
+      tags: [Dashboards]
+      security: [{ bearerAuth: [] }]
+      summary: Direction dashboard
+      responses:
+        '200': { description: OK }
+  /dashboards/chef-pole:
+    get:
+      tags: [Dashboards]
+      security: [{ bearerAuth: [] }]
+      summary: Chef de pole dashboard
+      responses:
+        '200': { description: OK }
+  /dashboards/formateur:
+    get:
+      tags: [Dashboards]
+      security: [{ bearerAuth: [] }]
+      summary: Formateur dashboard
+      responses:
+        '200': { description: OK }
+  /dashboards/stagiaire:
+    get:
+      tags: [Dashboards]
+      security: [{ bearerAuth: [] }]
+      summary: Stagiaire dashboard
+      responses:
+        '200': { description: OK }
+
+  /settings/permissions-matrix:
+    get:
+      tags: [Settings]
+      security: [{ bearerAuth: [] }]
+      summary: Get roles/permissions matrix
+      responses:
+        '200': { description: OK }
+
+  /reports/dashboard/{type}:
+    get:
+      tags: [Reports]
+      security: [{ bearerAuth: [] }]
+      summary: Reports dashboard (global/filiere/groupe/pole/year)
+        parameters:
+          - in: path
+            name: type
+            required: true
+            schema: { type: string, enum: [global, filiere, groupe, pole, year] }
+          - in: query
+            name: scope_id
+            schema: { type: integer }
+          - in: query
+            name: period
+            schema: { type: string, enum: [monthly, semester] }
+          - in: header
+            name: X-Debug-Reports
+            required: false
+            schema: { type: string, enum: ["1"] }
+            description: When set to 1, includes server-side timing breakdown in the response payload.
+        responses:
+          '200': { description: OK }
+
+  /reports/export:
+    post:
+      tags: [Reports]
+      security: [{ bearerAuth: [] }]
+      summary: Export report (pdf/excel) and return signed URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, report_type]
+              properties:
+                format: { type: string, enum: [pdf, excel] }
+                report_type: { type: string, enum: [global, filiere, groupe, pole, year] }
+                scope_id: { type: integer }
+                period: { type: string, enum: [monthly, semester] }
+      responses:
+        '200': { description: Exported }
+  /reports/export-filiere:
+    post:
+      tags: [Reports]
+      security: [{ bearerAuth: [] }]
+      summary: Export detailed filiere report (pdf/excel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, filiere_id]
+              properties:
+                format: { type: string, enum: [pdf, excel] }
+                filiere_id: { type: integer }
+      responses:
+        '200': { description: Exported }
+
+  /reports/download/{filename}:
+    get:
+      tags: [Reports]
+      security: [{ bearerAuth: [] }]
+      summary: Download report (signed URL required)
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Binary file }
+
+  /poles:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List poles
+      responses:
+        '200': { description: OK }
+  /filieres:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List filieres
+      responses:
+        '200': { description: OK }
+  /groups:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List groups
+      responses:
+        '200': { description: OK }
+  /modules:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List modules
+      responses:
+        '200': { description: OK }
+  /sessions:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List schedule sessions
+      responses:
+        '200': { description: OK }
+  /exams:
+    get:
+      tags: [Academic]
+      security: [{ bearerAuth: [] }]
+      summary: List exams
+      responses:
+        '200': { description: OK }
+
+  /attendance:
+    get:
+      tags: [Attendance]
+      security: [{ bearerAuth: [] }]
+      summary: List attendance records
+      responses:
+        '200': { description: OK }
+
+  /assessments:
+    get:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: List assessments
+      responses:
+        '200': { description: OK }
+
+  /grades:
+    get:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: List grades
+      responses:
+        '200': { description: OK }
+
+  /grades/{grade}/validate:
+    post:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: Validate grade
+      parameters:
+        - in: path
+          name: grade
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: OK }
+
+  /grades/{grade}/publish:
+    post:
+      tags: [Grades]
+      security: [{ bearerAuth: [] }]
+      summary: Publish grade
+      parameters:
+        - in: path
+          name: grade
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: OK }
+
+  /audit-logs:
+    get:
+      tags: [Audit]
+      security: [{ bearerAuth: [] }]
+      summary: List audit logs
+      responses:
+        '200': { description: OK }
+  /alerts:
+    get:
+      tags: [Alerts]
+      security: [{ bearerAuth: [] }]
+      summary: List alerts
+      responses:
+        '200': { description: OK }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  parameters:
+    IdPath:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
+  responses:
+    ApiError:
+      description: API Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ApiSuccessNoData:
+      description: Success
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiSuccess'
+              - type: object
+                properties:
+                  data:
+                    nullable: true
+                    example: null
+  schemas:
+    ApiSuccess:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+          example: OK
+    ApiError:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          nullable: true
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    HealthResponse:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        service: { type: string, example: mycmc }
+        timestamp: { type: string, format: date-time }
+    ReadyResponse:
+      type: object
+      properties:
+        status: { type: string, example: ready }
+        timestamp: { type: string, format: date-time }
+        checks:
+          type: object
+          properties:
+            database:
+              type: object
+              properties:
+                ok: { type: boolean, example: true }
+            cache:
+              type: object
+              properties:
+                ok: { type: boolean, example: true }
+            storage:
+              type: object
+              properties:
+                ok: { type: boolean, example: true }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+        status: { type: string, enum: [active, inactive] }
+        is_active: { type: boolean }
+        must_reset_password: { type: boolean }
+        deactivated_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+        roles:
+          type: array
+          items: { type: string }
+    UserCreate:
+      type: object
+      required: [name, email, password, status]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+        password: { type: string, minLength: 8 }
+        status: { type: string, enum: [active, inactive] }
+        roles:
+          type: array
+          items: { type: string }
+        group_id: { type: integer, nullable: true }
+        student:
+          type: object
+          properties:
+            matricule: { type: string }
+            birthdate: { type: string, format: date }
+            gender: { type: string }
+            address: { type: string }
+            guardian_name: { type: string }
+            guardian_phone: { type: string }
+        trainer:
+          type: object
+          properties:
+            employee_code: { type: string }
+            hire_date: { type: string, format: date }
+            bio: { type: string }
+            specialty: { type: string }
+    PaginatedUsers:
+      type: object
+      properties:
+        status: { type: string, example: success }
+        message: { type: string, example: OK }
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    MediaItem:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        mime_type: { type: string, nullable: true }
+        size: { type: integer, nullable: true }
+        source: { type: string, nullable: true }
+        author: { type: string, nullable: true }
+        license: { type: string, nullable: true }
+        attribution: { type: string, nullable: true }
+        is_public: { type: boolean }
+        published_at: { type: string, format: date-time, nullable: true }
+        original_url: { type: string }
+        optimized_url: { type: string, nullable: true }
+        tags:
+          type: array
+          items: { type: string }
+        albums:
+          type: array
+          items: { type: string }
+    PaginatedMedia:
+      type: object
+      properties:
+        status: { type: string, example: success }
+        message: { type: string, example: OK }
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaItem'

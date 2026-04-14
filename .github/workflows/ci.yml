@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: cmc_hub
+          POSTGRES_USER: cmc_user
+          POSTGRES_PASSWORD: cmc_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cmc_user -d cmc_hub"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_pgsql, intl, zip, bcmath, gd
+      - run: composer install --no-interaction --prefer-dist
+      - name: Prepare env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: cmc_hub
+          DB_USERNAME: cmc_user
+          DB_PASSWORD: cmc_pass
+          CACHE_STORE: array
+          QUEUE_CONNECTION: sync
+      - name: Migrate
+        run: php artisan migrate --force
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: cmc_hub
+          DB_USERNAME: cmc_user
+          DB_PASSWORD: cmc_pass
+      - name: Test
+        run: php artisan test
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: cmc_hub
+          DB_USERNAME: cmc_user
+          DB_PASSWORD: cmc_pass
+      - name: Lint
+        run: |
+          find app config routes database -type f -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Security Audit
+        run: composer audit --no-interaction
+      - name: Dependency Check
+        continue-on-error: true
+        run: |
+          composer show --outdated --all | grep "^ " | wc -l
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test -- --run
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - name: Accessibility Audit (axe)
+        continue-on-error: true
+        run: npm run test:a11y --if-present
+        working-directory: frontend
+      - name: Build performance check
+        continue-on-error: true
+        run: npm run build -- --emptyOutDir && du -sh dist
+        working-directory: frontend
+      - name: Upload bundle stats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build-stats
+          path: frontend/dist
+
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "stable"
+      - run: flutter pub get
+        working-directory: mobile
+      - run: flutter analyze
+        working-directory: mobile
+      - run: flutter test
+        working-directory: mobile

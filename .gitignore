@@ -1,0 +1,111 @@
+/.phpunit.cache
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+.env
+.env.backup
+.env.production
+.env.local
+.env.development
+.env.staging
+.env.testing
+.phpactor.json
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/auth.json
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+
+# Additional security files
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets.json
+config/secrets.php
+config/database.php
+config/app.php
+config/mail.php
+config/cache.php
+config/session.php
+config/logging.php
+config/queue.php
+config/broadcasting.php
+config/filesystems.php
+config/services.php
+config/sanctum.php
+config/sentry.php
+config/telemetry.php
+config/prometheus.php
+config/rbac.php
+config/retention.php
+
+# Docker secrets
+docker/secrets/
+*.secret
+
+# Logs
+logs/
+*.log
+laravel.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# IDE files
+.vscode/settings.json
+.idea/workspace.xml
+*.sublime-project
+*.sublime-workspace
+
+# Testing
+tests/coverage/
+.nyc_output/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# Cache
+.cache/
+.parcel-cache/
+.vite/
+.turbo/
+
+# Package manager lock files (keep one)
+# yarn.lock
+# pnpm-lock.yaml
+
+# Local development
+.local
+.dev

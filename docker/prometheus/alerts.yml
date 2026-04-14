@@ -1,0 +1,38 @@
+groups:
+  - name: mycmc-core
+    rules:
+      - alert: MyCMCInstanceDown
+        expr: up{job="mycmc-app"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MyCMC metrics target is down"
+          description: "Prometheus cannot scrape mycmc-app for more than 2 minutes."
+
+      - alert: MyCMCHighErrorRate
+        expr: |
+          (
+            sum(rate(mycmc_http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(mycmc_http_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate"
+          description: "More than 5% of requests are failing with 5xx over 5 minutes."
+
+      - alert: MyCMCHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(mycmc_http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High request latency (p95)"
+          description: "95th percentile latency is above 1.5s for 5 minutes."

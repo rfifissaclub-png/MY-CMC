@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Cité des Métiers et des Compétences - CMC</title>
+  <defs>
+    <linearGradient id="cmc-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b4fd6"/>
+      <stop offset="100%" stop-color="#00B4D8"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Fond arrondi avec gradient -->
+  <rect width="256" height="256" rx="56" fill="url(#cmc-gradient)" opacity="0.95"/>
+  
+  <!-- Design géométrique CMC -->
+  <g fill="white" opacity="0.95">
+    <!-- Carré coin supérieur -->
+    <rect x="60" y="50" width="45" height="45" rx="6"/>
+    
+    <!-- Forme L principal -->
+    <path d="M 65 110 L 110 110 L 110 180 L 65 180 Z M 75 120 L 100 120 L 100 170 L 75 170 Z" fill-rule="evenodd"/>
+    
+    <!-- Accent turquoise -->
+    <rect x="120" y="110" width="35" height="35" rx="4" opacity="0.8"/>
+    <rect x="120" y="160" width="50" height="15" rx="3"/>
+  </g>
+  
+  <!-- Texte minimal -->
+  <text x="128" y="210" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="white" text-anchor="middle" letter-spacing="-0.5">
+    MyCMC
+  </text>
+</svg>

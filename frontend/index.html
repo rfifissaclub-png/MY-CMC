@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/cmc-logo.svg" />
+    <link rel="apple-touch-icon" href="/cmc-logo.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="MyCMC — portail officiel du réseau des centres CMC (OFPPT) : formation professionnelle, pilotage pédagogique et services numériques." />
+    <meta name="theme-color" content="#0b4fd6" />
+    <meta property="og:title" content="MyCMC — réseau des centres CMC" />
+    <meta property="og:description" content="Plateforme institutionnelle : parcours, ressources, campus et qualité pour l’ensemble du réseau." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/images/og-banner.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/images/og-banner.svg" />
+    <title>MyCMC — réseau des centres CMC</title>
+    <!-- Évite un flash de styles `dark:` / variables désalignés avant hydration React (voir ThemeContext + @custom-variant dark). -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark')
+          else document.documentElement.classList.remove('dark')
+        } catch (_) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

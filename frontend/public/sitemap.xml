@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- En production : remplacer http://localhost:8090 par l’URL canonique du site. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>http://localhost:8090/</loc></url>
+  <url><loc>http://localhost:8090/about</loc></url>
+  <url><loc>http://localhost:8090/poles</loc></url>
+  <url><loc>http://localhost:8090/poles/industrie</loc></url>
+  <url><loc>http://localhost:8090/poles/agriculture</loc></url>
+  <url><loc>http://localhost:8090/poles/digital</loc></url>
+  <url><loc>http://localhost:8090/poles/tourisme</loc></url>
+  <url><loc>http://localhost:8090/poles/gestion</loc></url>
+  <url><loc>http://localhost:8090/poles/services</loc></url>
+  <url><loc>http://localhost:8090/admissions</loc></url>
+  <url><loc>http://localhost:8090/programs</loc></url>
+  <url><loc>http://localhost:8090/gallery</loc></url>
+  <url><loc>http://localhost:8090/news</loc></url>
+  <url><loc>http://localhost:8090/faq</loc></url>
+  <url><loc>http://localhost:8090/contact</loc></url>
+  <url><loc>http://localhost:8090/legal</loc></url>
+</urlset>
