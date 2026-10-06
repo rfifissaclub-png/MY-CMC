@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->statefulApi();
         $middleware->append(RequestContextMiddleware::class);
         $middleware->append(OpenTelemetryMiddleware::class);
         $middleware->append(QueryMetricsMiddleware::class);
@@ -51,6 +52,9 @@ return Application::configure(basePath: dirname(__DIR__))
                     $status = 422;
                     $message = 'Validation failed';
                     $errors = $e->errors();
+                } elseif ($e instanceof \Illuminate\Session\TokenMismatchException) {
+                    $status = 419;
+                    $message = 'CSRF token mismatch.';
                 } elseif ($e instanceof AuthenticationException) {
                     $status = 401;
                     $message = 'Unauthenticated.';
